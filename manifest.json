@@ -1,0 +1,20 @@
+
+{
+  "name": "FeeCheck - Checkout Calculator",
+  "short_name": "FeeCheck",
+  "description": "Calculate and understand extra checkout charges.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101827",
+  "theme_color": "#101827",
+  "icons": [
+    {
+      "src": "assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
