@@ -1,0 +1,227 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="FeeCheck helps you calculate and understand extra checkout charges.">
+  <title>FeeCheck – Checkout Calculator</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">₹</div>
+      <div>
+        <h1>FeeCheck</h1>
+        <p>Know what you're really paying.</p>
+      </div>
+    </div>
+    <span class="version">0.9.0</span>
+  </header>
+
+  <main class="container">
+    <section class="intro">
+      <p class="eyebrow">CHECKOUT TRANSPARENCY</p>
+      <h2>Understand every charge.</h2>
+      <p>Enter the amounts from your checkout screen and see how much extra you're paying.</p>
+    </section>
+
+    <nav class="tabs" aria-label="Calculator mode">
+      <button class="tab active" id="manualTab" type="button">Manual entry</button>
+      <button class="tab" id="screenshotTab" type="button">Screenshot</button>
+    </nav>
+
+    <section id="manualPanel" class="panel">
+      <div class="section-heading">
+        <div>
+          <h2>Order details</h2>
+          <p>Enter the amounts shown at checkout.</p>
+        </div>
+        <span class="step">01 / 02</span>
+      </div>
+
+      <form id="feeForm" novalidate>
+        <div class="field">
+          <label for="itemPrice">Product price <span class="required">*</span></label>
+          <div class="input-wrap">
+            <span>₹</span>
+            <input id="itemPrice" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" placeholder="0.00" required>
+          </div>
+        </div>
+
+        <div class="fields-grid">
+          <div class="field">
+            <label for="deliveryFee">Delivery fee</label>
+            <div class="input-wrap">
+              <span>₹</span>
+              <input id="deliveryFee" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="platformFee">Platform fee</label>
+            <div class="input-wrap">
+              <span>₹</span>
+              <input id="platformFee" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="handlingFee">Handling fee</label>
+            <div class="input-wrap">
+              <span>₹</span>
+              <input id="handlingFee" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="otherFee">Other charges</label>
+            <div class="input-wrap">
+              <span>₹</span>
+              <input id="otherFee" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="taxFee">Tax</label>
+            <div class="input-wrap">
+              <span>₹</span>
+              <input id="taxFee" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="discount">Discount</label>
+            <div class="input-wrap">
+              <span>₹</span>
+              <input id="discount" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="checkoutTotal">Checkout total <span class="optional">Optional</span></label>
+          <div class="input-wrap">
+            <span>₹</span>
+            <input id="checkoutTotal" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" placeholder="Enter the final amount shown">
+          </div>
+          <small>We'll compare this with the total calculated above.</small>
+        </div>
+
+        <p id="formError" class="error-message" role="alert" hidden></p>
+
+        <button class="primary-button" type="submit">Calculate my charges</button>
+        <button class="secondary-button" id="resetButton" type="button">Reset all fields</button>
+      </form>
+    </section>
+
+    <section id="screenshotPanel" class="panel hidden">
+      <div class="section-heading">
+        <div>
+          <h2>Screenshot analysis</h2>
+          <p>Read your checkout amounts from an image.</p>
+        </div>
+      </div>
+      <div class="unavailable">
+        <div class="unavailable-icon">⌁</div>
+        <span class="coming-label">IN DEVELOPMENT</span>
+        <h3>Automatic reading is coming later</h3>
+        <p>Screenshot recognition is temporarily unavailable while we improve reliability. For now, read the amounts from your screenshot and enter them in the manual calculator.</p>
+        <button class="primary-button" id="goManualButton" type="button">Use manual calculator</button>
+      </div>
+    </section>
+
+    <section id="resultPanel" class="panel result-panel hidden" aria-live="polite">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">YOUR RESULT</p>
+          <h2>Checkout breakdown</h2>
+        </div>
+        <span class="result-status" id="resultStatus">Calculated</span>
+      </div>
+
+      <div class="total-card">
+        <p>Estimated checkout total</p>
+        <h2 id="estimatedTotal">₹0.00</h2>
+        <p id="totalCaption">Based on the amounts you entered</p>
+      </div>
+
+      <div class="result-grid">
+        <div class="result-stat">
+          <span>Product price</span>
+          <strong id="resultPrice">₹0.00</strong>
+        </div>
+        <div class="result-stat">
+          <span>Extra cost / net</span>
+          <strong id="resultExtra">₹0.00</strong>
+        </div>
+        <div class="result-stat">
+          <span>Extra cost rate</span>
+          <strong id="resultPercentage">0.00%</strong>
+        </div>
+        <div class="result-stat">
+          <span>Discount</span>
+          <strong id="resultDiscount">₹0.00</strong>
+        </div>
+      </div>
+
+      <div id="chargeInsight" class="charge-insight hidden">
+        <strong id="chargeInsightTitle"></strong>
+        <p id="chargeInsightText"></p>
+      </div>
+
+      <div class="insight-detail">
+        <h3>Where are your charges coming from?</h3>
+        <div id="chargeContribution"></div>
+      </div>
+
+      <h3 class="breakdown-title">Charge breakdown</h3>
+      <div id="breakdownList" class="breakdown-list"></div>
+
+      <div id="comparisonBox" class="comparison-box hidden">
+        <h3 id="comparisonTitle">Checkout comparison</h3>
+        <p id="comparisonMessage"></p>
+      </div>
+
+      <div class="result-actions">
+        <button class="primary-button" id="shareButton" type="button">Share result</button>
+        <button class="secondary-button" id="newCalculationButton" type="button">New calculation</button>
+      </div>
+    </section>
+
+    <section id="historyPanel" class="panel history-panel">
+      <div class="section-heading">
+        <div>
+          <h2>Calculation history</h2>
+          <p>Your recent calculations saved on this device.</p>
+        </div>
+        <span class="history-count" id="historyCount">0 saved</span>
+      </div>
+
+      <div id="historyList" class="history-list">
+        <p class="empty-history">Your calculations will appear here after you use FeeCheck.</p>
+      </div>
+
+      <button class="secondary-button clear-history-button" id="clearHistoryButton" type="button" disabled>Clear history</button>
+      <p id="historyMessage" class="history-message" role="status"></p>
+    </section>
+
+    <section class="note">
+      <strong>About FeeCheck</strong>
+      <p>FeeCheck calculates using the amounts you enter. It does not verify whether a fee is legally applicable or correctly charged. Charge insights are mathematical comparisons, not judgments about whether a fee is fair.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>FeeCheck · Prototype 0.9.0</p>
+    <p>Simple. Clear. Transparent.</p>
+  </footer>
+
+  <script src="js/ocr.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
