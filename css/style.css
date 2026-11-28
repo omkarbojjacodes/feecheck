@@ -628,6 +628,121 @@ footer p {
   margin: 3px;
 }
 
+/* =================================
+   FEEcheck ACCOUNT AND AUTHENTICATION
+================================= */
+
+.account-panel {
+  border-color: #3b5940;
+}
+
+.account-panel .section-heading {
+  margin-bottom: 18px;
+}
+
+.account-panel .eyebrow {
+  margin: 0 0 5px;
+}
+
+.account-input {
+  display: block;
+  width: 100%;
+  min-height: 49px;
+  padding: 12px 14px;
+  outline: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #111d2e;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.account-input::placeholder {
+  color: #718096;
+}
+
+.account-input:focus {
+  border-color: var(--accent);
+}
+
+.auth-message {
+  min-height: 18px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.auth-message.error {
+  color: var(--danger);
+}
+
+.auth-message.success {
+  color: var(--accent);
+}
+
+.account-details {
+  padding-top: 4px;
+}
+
+.account-info {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #111d2e;
+  overflow-wrap: anywhere;
+}
+
+.account-label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.account-info strong {
+  font-size: 14px;
+}
+
+.sync-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sync-indicator {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #718096;
+}
+
+.sync-indicator.online {
+  background: var(--accent);
+}
+
+.sync-indicator.error {
+  background: var(--danger);
+}
+
+.account-details .secondary-button {
+  margin-top: 10px;
+}
+
+/* Accessibility and keyboard focus */
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 @media (max-width: 390px) {
   .panel {
     padding: 15px;
