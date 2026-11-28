@@ -1,7 +1,7 @@
 
 "use strict";
 
-const CACHE_NAME = "feecheck-v0.9.0";
+const CACHE_NAME = "feecheck-v1.0.0";
 
 const APP_FILES = [
   "./",
@@ -13,6 +13,7 @@ const APP_FILES = [
   "./assets/icons/icon.svg"
 ];
 
+// Install the new application cache.
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -21,20 +22,25 @@ self.addEventListener("install", (event) => {
   );
 });
 
+// Activate the new cache and remove older FeeCheck caches.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(
-        keys
-          .filter((key) =>
-            key.startsWith("feecheck-") && key !== CACHE_NAME
-          )
-          .map((key) => caches.delete(key))
-      ))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) =>
+              key.startsWith("feecheck-") &&
+              key !== CACHE_NAME
+            )
+            .map((key) => caches.delete(key))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
 
+// Network-first strategy for same-origin GET requests.
 self.addEventListener("fetch", (event) => {
   const request = event.request;
 
@@ -42,6 +48,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
+  // Do not intercept external requests.
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
@@ -51,21 +58,29 @@ self.addEventListener("fetch", (event) => {
           const copy = response.clone();
 
           caches.open(CACHE_NAME)
-            .then((cache) => cache.put(request, copy));
+            .then((cache) => cache.put(request, copy))
+            .catch((error) => {
+              console.warn("Cache update failed:", error);
+            });
         }
 
         return response;
       })
-      .catch(() => caches.match(request))
+      .catch(() =>
+        caches.match(request)
+      )
       .then((response) => {
         if (response) return response;
 
-        return new Response("Offline and file not cached.", {
-          status: 503,
-          headers: {
-            "Content-Type": "text/plain"
+        return new Response(
+          "Offline and file not cached.",
+          {
+            status: 503,
+            headers: {
+              "Content-Type": "text/plain"
+            }
           }
-        });
+        );
       })
   );
 });
