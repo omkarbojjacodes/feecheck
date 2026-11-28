@@ -12,9 +12,12 @@ document.addEventListener("DOMContentLoaded", () => {
     "https://kypdvsqfegehxgdgtzua.supabase.co";
 
   const SUPABASE_PUBLISHABLE_KEY =
-    "sb_publishable_TBbNcr_Q8cy2vpzomszfCw_iEJL2tN2";
+    "sb_publishable_TBbNcr_Q8cy2vpzomszfCw_iEJL2N2";
 
-  const HISTORY_KEY = "feecheck_history_v0_9";
+  // Guest history remains separate from account histories.
+  const GUEST_HISTORY_KEY = "feecheck_history_v0_9";
+  const ACCOUNT_HISTORY_PREFIX = "feecheck_history_user_";
+
   const MAX_AMOUNT_PAISE = 10000000000;
   const MAX_HISTORY = 10;
 
@@ -22,7 +25,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentUser = null;
   let authMode = "signin";
   let latestResult = null;
+  let history = [];
   let isSyncing = false;
+  let syncRunId = 0;
 
   // ==========================================
   // HTML ELEMENTS
@@ -53,6 +58,29 @@ document.addEventListener("DOMContentLoaded", () => {
   const accountDetails = $("accountDetails");
   const authEmail = $("authEmail");
   const authPassword = $("authPassword");
+
+  // ==========================================
+  // ACCOUNT-SPECIFIC STORAGE
+  // ==========================================
+
+  function historyStorageKey(user = currentUser) {
+    return user
+      ? ACCOUNT_HISTORY_PREFIX + user.id
+      : GUEST_HISTORY_KEY;
+  }
+
+  function loadHistoryForCurrentAccount() {
+    history = loadHistory(historyStorageKey());
+    latestResult = null;
+
+    resultPanel.classList.add("hidden");
+
+    renderHistory();
+
+    $("historyDescription").textContent = currentUser
+      ? "Your recent calculations are stored separately for your account."
+      : "Your calculations are saved locally on this device.";
+  }
 
   // ==========================================
   // SUPABASE INITIALIZATION
@@ -218,7 +246,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderAccount(user) {
+    const previousUserId = currentUser?.id || null;
+    const nextUserId = user?.id || null;
+
+    // Invalidate an in-progress sync if the account changes.
+    if (previousUserId !== nextUserId) {
+      syncRunId++;
+      isSyncing = false;
+
+      $("syncButton").disabled = false;
+      $("syncButton").textContent =
+        "Sync calculation history";
+    }
+
     currentUser = user || null;
+
+    // Load the correct history whenever the account changes.
+    if (previousUserId !== nextUserId) {
+      loadHistoryForCurrentAccount();
+    }
 
     if (currentUser) {
       accountForm.classList.add("hidden");
@@ -510,8 +556,6 @@ document.addEventListener("DOMContentLoaded", () => {
     renderResult(result);
     renderHistory();
 
-    // New calculations are saved locally immediately.
-    // Cloud synchronization is initiated separately.
     if (currentUser && navigator.onLine) {
       syncHistory();
     }
@@ -801,9 +845,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // LOCAL HISTORY
   // ==========================================
 
-  function loadHistory() {
+  function loadHistory(storageKey) {
     try {
-      const stored = localStorage.getItem(HISTORY_KEY);
+      const stored = localStorage.getItem(storageKey);
 
       if (!stored) return [];
 
@@ -832,12 +876,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  let history = loadHistory();
-
   function persistHistory() {
     try {
       localStorage.setItem(
-        HISTORY_KEY,
+        historyStorageKey(),
         JSON.stringify(history)
       );
 
@@ -986,7 +1028,6 @@ document.addEventListener("DOMContentLoaded", () => {
       setSyncStatus(
         "Sign in to synchronize your history."
       );
-
       return;
     }
 
@@ -994,11 +1035,16 @@ document.addEventListener("DOMContentLoaded", () => {
       setSyncStatus(
         "Offline. Your calculations remain saved on this device."
       );
-
       return;
     }
 
     if (isSyncing) return;
+
+    const userId = currentUser.id;
+    const runId = ++syncRunId;
+
+    // Capture this account's history before starting network requests.
+    const localHistory = [...history];
 
     isSyncing = true;
 
@@ -1008,10 +1054,10 @@ document.addEventListener("DOMContentLoaded", () => {
     setSyncStatus("Synchronizing calculation history...");
 
     try {
-      // Step 1: Upload local calculations.
+      // Step 1: Upload only this account's local calculations.
 
-      const records = history.map((item) => ({
-        user_id: currentUser.id,
+      const records = localHistory.map((item) => ({
+        user_id: userId,
         client_id: item.id,
         calculation_data: item,
         created_at: item.createdAt || new Date().toISOString()
@@ -1028,13 +1074,22 @@ document.addEventListener("DOMContentLoaded", () => {
         if (uploadError) throw uploadError;
       }
 
+      // Do not continue applying results after an account switch.
+      if (
+        runId !== syncRunId ||
+        !currentUser ||
+        currentUser.id !== userId
+      ) {
+        return;
+      }
+
       // Step 2: Retrieve the user's cloud history.
 
       const { data: cloudRecords, error: fetchError } =
         await supabaseClient
           .from("calculations")
           .select("client_id, calculation_data, created_at")
-          .eq("user_id", currentUser.id)
+          .eq("user_id", userId)
           .order("created_at", {
             ascending: false
           })
@@ -1042,11 +1097,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (fetchError) throw fetchError;
 
+      if (
+        runId !== syncRunId ||
+        !currentUser ||
+        currentUser.id !== userId
+      ) {
+        return;
+      }
+
       // Step 3: Merge local and cloud calculations.
 
       const merged = new Map();
 
-      history.forEach((item) => {
+      localHistory.forEach((item) => {
         merged.set(item.id, item);
       });
 
@@ -1095,21 +1158,30 @@ document.addEventListener("DOMContentLoaded", () => {
         error
       );
 
-      setSyncStatus(
-        "Sync failed. Your local history is still available.",
-        "error"
-      );
+      if (
+        runId === syncRunId &&
+        currentUser &&
+        currentUser.id === userId
+      ) {
+        setSyncStatus(
+          "Sync failed. Your local history is still available.",
+          "error"
+        );
 
-      $("historyMessage").textContent =
-        "Cloud synchronization failed. Your device history is preserved.";
+        $("historyMessage").textContent =
+          "Cloud synchronization failed. Your device history is preserved.";
+      }
 
     } finally {
-      isSyncing = false;
+      // An older sync must not reset a newer account's sync state.
+      if (runId === syncRunId) {
+        isSyncing = false;
 
-      $("syncButton").disabled = false;
+        $("syncButton").disabled = false;
 
-      $("syncButton").textContent =
-        "Sync calculation history";
+        $("syncButton").textContent =
+          "Sync calculation history";
+      }
     }
   }
 
@@ -1127,6 +1199,21 @@ document.addEventListener("DOMContentLoaded", () => {
     async () => {
       if (history.length === 0) return;
 
+      // Prevent offline cloud deletion from being undone by a later sync.
+      if (currentUser && !navigator.onLine) {
+        $("historyMessage").textContent =
+          "You are offline. Connect to the internet before clearing account history.";
+
+        return;
+      }
+
+      if (currentUser && !supabaseClient) {
+        $("historyMessage").textContent =
+          "Account service is unavailable. Your history has not been deleted.";
+
+        return;
+      }
+
       const confirmed = window.confirm(
         currentUser
           ? "Clear all saved calculations from this device and your FeeCheck cloud account?"
@@ -1135,14 +1222,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!confirmed) return;
 
-      if (currentUser && navigator.onLine) {
+      if (currentUser) {
+        const userId = currentUser.id;
+
         try {
           const { error } = await supabaseClient
             .from("calculations")
             .delete()
-            .eq("user_id", currentUser.id);
+            .eq("user_id", userId);
 
           if (error) throw error;
+
+          // Do not clear another account's history if the account changed.
+          if (
+            !currentUser ||
+            currentUser.id !== userId
+          ) {
+            return;
+          }
 
         } catch (error) {
           console.error(
@@ -1158,21 +1255,25 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       history = [];
+      latestResult = null;
+
+      const storageKey = historyStorageKey();
 
       try {
-        localStorage.removeItem(HISTORY_KEY);
+        localStorage.removeItem(storageKey);
 
         $("historyMessage").textContent =
-          currentUser && !navigator.onLine
-            ? "Device history cleared. Cloud history remains and will need to be cleared when online."
-            : "Calculation history cleared.";
+          "Calculation history cleared.";
 
       } catch (error) {
+        console.error(
+          "Could not clear local history:",
+          error
+        );
+
         $("historyMessage").textContent =
           "Could not clear device storage.";
       }
-
-      latestResult = null;
 
       resultPanel.classList.add("hidden");
 
@@ -1309,12 +1410,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // INITIALIZE APPLICATION
   // ==========================================
 
-  renderHistory();
+  loadHistoryForCurrentAccount();
+
   setAccountMode("signin");
   renderAccount(null);
 
   if (initializeSupabase()) {
-
     // Subscribe to authentication changes.
 
     supabaseClient.auth.onAuthStateChange(
@@ -1324,7 +1425,7 @@ document.addEventListener("DOMContentLoaded", () => {
         renderAccount(user);
 
         if (event === "SIGNED_IN" && user) {
-          // Run after the auth callback completes.
+          // Start synchronization after the auth callback completes.
           setTimeout(() => {
             if (
               currentUser &&
