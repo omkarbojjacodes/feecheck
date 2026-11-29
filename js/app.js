@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", () => {
     "https://kypdvsqfegehxgdgtzua.supabase.co";
 
   const SUPABASE_PUBLISHABLE_KEY =
-    "sb_publishable_TBbNcr_Q8cy2vpzomszfCw_iEJL2N2";
+    "sb_publishable_TBbNcr_Q8cy2vpzomszfCw_iEJL2tN2";
 
   const ACCOUNT_HISTORY_PREFIX = "feecheck_history_user_";
   const MAX_AMOUNT_PAISE = 10000000000;
