@@ -4,20 +4,15 @@
 document.addEventListener("DOMContentLoaded", () => {
   const $ = (id) => document.getElementById(id);
 
-  // ==========================================
   // SUPABASE CONFIGURATION
-  // ==========================================
 
   const SUPABASE_URL =
     "https://kypdvsqfegehxgdgtzua.supabase.co";
 
   const SUPABASE_PUBLISHABLE_KEY =
-    "sb_publishable_TBbNcr_Q8cy2vpzomszfCw_iEJL2tN2";
+    "sb_publishable_TBbNcr_Q8cy2vpzomszfCw_iEJL2N2";
 
-  // Guest history remains separate from account histories.
-  const GUEST_HISTORY_KEY = "feecheck_history_v0_9";
   const ACCOUNT_HISTORY_PREFIX = "feecheck_history_user_";
-
   const MAX_AMOUNT_PAISE = 10000000000;
   const MAX_HISTORY = 10;
 
@@ -29,9 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let isSyncing = false;
   let syncRunId = 0;
 
-  // ==========================================
   // HTML ELEMENTS
-  // ==========================================
 
   const fields = {
     itemPrice: $("itemPrice"),
@@ -49,7 +42,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const manualTab = $("manualTab");
   const screenshotTab = $("screenshotTab");
-
   const manualPanel = $("manualPanel");
   const screenshotPanel = $("screenshotPanel");
   const resultPanel = $("resultPanel");
@@ -59,32 +51,40 @@ document.addEventListener("DOMContentLoaded", () => {
   const authEmail = $("authEmail");
   const authPassword = $("authPassword");
 
-  // ==========================================
-  // ACCOUNT-SPECIFIC STORAGE
-  // ==========================================
+  // ACCOUNT HISTORY
 
   function historyStorageKey(user = currentUser) {
     return user
       ? ACCOUNT_HISTORY_PREFIX + user.id
-      : GUEST_HISTORY_KEY;
+      : null;
   }
 
   function loadHistoryForCurrentAccount() {
-    history = loadHistory(historyStorageKey());
     latestResult = null;
-
     resultPanel.classList.add("hidden");
 
-    renderHistory();
+    if (!currentUser) {
+      history = [];
 
-    $("historyDescription").textContent = currentUser
-      ? "Your recent calculations are stored separately for your account."
-      : "Your calculations are saved locally on this device.";
+      $("historyDescription").textContent =
+        "Sign in to view your saved calculations.";
+
+      $("historyMessage").textContent =
+        "Your saved account history is hidden while signed out.";
+
+      renderHistory();
+      return;
+    }
+
+    history = loadHistory(historyStorageKey());
+
+    $("historyDescription").textContent =
+      "Your recent calculations are stored separately for your account.";
+
+    renderHistory();
   }
 
-  // ==========================================
   // SUPABASE INITIALIZATION
-  // ==========================================
 
   function initializeSupabase() {
     if (!window.supabase || !window.supabase.createClient) {
@@ -127,9 +127,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // ==========================================
   // MONEY AND VALIDATION
-  // ==========================================
 
   function money(paise) {
     return new Intl.NumberFormat("en-IN", {
@@ -184,9 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
     input.addEventListener("input", clearError);
   });
 
-  // ==========================================
   // AUTHENTICATION MESSAGES
-  // ==========================================
 
   function showAuthMessage(message, type = "") {
     const element = $("authMessage");
@@ -245,11 +241,12 @@ document.addEventListener("DOMContentLoaded", () => {
     showAuthMessage("");
   }
 
+  // ACCOUNT DISPLAY
+
   function renderAccount(user) {
     const previousUserId = currentUser?.id || null;
     const nextUserId = user?.id || null;
 
-    // Invalidate an in-progress sync if the account changes.
     if (previousUserId !== nextUserId) {
       syncRunId++;
       isSyncing = false;
@@ -261,7 +258,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     currentUser = user || null;
 
-    // Load the correct history whenever the account changes.
     if (previousUserId !== nextUserId) {
       loadHistoryForCurrentAccount();
     }
@@ -297,14 +293,17 @@ document.addEventListener("DOMContentLoaded", () => {
       "Sign in to access your calculations across devices.";
 
     setSyncStatus(
-      "Using local device history.",
+      "Sign in to view your saved history.",
       ""
     );
+
+    history = [];
+    latestResult = null;
+
+    renderHistory();
   }
 
-  // ==========================================
   // EMAIL SIGNUP AND LOGIN
-  // ==========================================
 
   accountForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -424,7 +423,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (error) throw error;
 
       showAuthMessage(
-        "You have signed out.",
+        "You have signed out. Your saved account history is preserved.",
         "success"
       );
 
@@ -438,9 +437,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // ==========================================
   // CALCULATOR TAB SWITCHING
-  // ==========================================
 
   function switchTab(tab) {
     const showManual = tab === "manual";
@@ -468,9 +465,7 @@ document.addEventListener("DOMContentLoaded", () => {
     switchTab("manual");
   });
 
-  // ==========================================
   // CALCULATOR
-  // ==========================================
 
   function calculate() {
     clearError();
@@ -552,12 +547,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     latestResult = result;
 
-    saveToHistory(result);
-    renderResult(result);
-    renderHistory();
+    if (currentUser) {
+      saveToHistory(result);
+      renderHistory();
 
-    if (currentUser && navigator.onLine) {
-      syncHistory();
+      if (navigator.onLine) {
+        syncHistory();
+      }
+    }
+
+    renderResult(result);
+
+    if (!currentUser) {
+      $("historyMessage").textContent =
+        "Sign in to save calculations to your account.";
     }
   }
 
@@ -584,9 +587,7 @@ document.addEventListener("DOMContentLoaded", () => {
     container.appendChild(row);
   }
 
-  // ==========================================
   // CHARGE INSIGHTS
-  // ==========================================
 
   function renderChargeInsight(data, percentage) {
     const insight = $("chargeInsight");
@@ -724,9 +725,7 @@ document.addEventListener("DOMContentLoaded", () => {
     container.appendChild(note);
   }
 
-  // ==========================================
   // RESULT RENDERING
-  // ==========================================
 
   function renderResult(data) {
     $("estimatedTotal").textContent =
@@ -841,11 +840,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // ==========================================
-  // LOCAL HISTORY
-  // ==========================================
+  // LOCAL ACCOUNT HISTORY
 
   function loadHistory(storageKey) {
+    if (!storageKey) return [];
+
     try {
       const stored = localStorage.getItem(storageKey);
 
@@ -877,6 +876,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function persistHistory() {
+    if (!currentUser) return false;
+
     try {
       localStorage.setItem(
         historyStorageKey(),
@@ -902,6 +903,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function saveToHistory(result) {
+    if (!currentUser) return;
+
     history = [
       result,
       ...history.filter(
@@ -912,9 +915,7 @@ document.addEventListener("DOMContentLoaded", () => {
     persistHistory();
   }
 
-  // ==========================================
   // HISTORY DISPLAY
-  // ==========================================
 
   function renderHistory() {
     const list = $("historyList");
@@ -925,15 +926,16 @@ document.addEventListener("DOMContentLoaded", () => {
       history.length + " saved";
 
     $("clearHistoryButton").disabled =
-      history.length === 0;
+      !currentUser || history.length === 0;
 
-    if (history.length === 0) {
+    if (!currentUser || history.length === 0) {
       const empty = document.createElement("p");
 
       empty.className = "empty-history";
 
-      empty.textContent =
-        "Your calculations will appear here after you use FeeCheck.";
+      empty.textContent = !currentUser
+        ? "Sign in to view your saved calculations."
+        : "Your calculations will appear here after you use FeeCheck.";
 
       list.appendChild(empty);
       return;
@@ -988,6 +990,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   $("historyList").addEventListener("click", (event) => {
+    if (!currentUser) return;
+
     const button = event.target.closest(
       "[data-history-id]"
     );
@@ -1005,9 +1009,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderResult(item);
   });
 
-  // ==========================================
   // CLOUD HISTORY SYNCHRONIZATION
-  // ==========================================
 
   function validCloudCalculation(item) {
     return (
@@ -1042,8 +1044,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const userId = currentUser.id;
     const runId = ++syncRunId;
-
-    // Capture this account's history before starting network requests.
     const localHistory = [...history];
 
     isSyncing = true;
@@ -1054,13 +1054,14 @@ document.addEventListener("DOMContentLoaded", () => {
     setSyncStatus("Synchronizing calculation history...");
 
     try {
-      // Step 1: Upload only this account's local calculations.
+      // UPLOAD LOCAL HISTORY
 
       const records = localHistory.map((item) => ({
         user_id: userId,
         client_id: item.id,
         calculation_data: item,
-        created_at: item.createdAt || new Date().toISOString()
+        created_at:
+          item.createdAt || new Date().toISOString()
       }));
 
       if (records.length > 0) {
@@ -1074,7 +1075,6 @@ document.addEventListener("DOMContentLoaded", () => {
         if (uploadError) throw uploadError;
       }
 
-      // Do not continue applying results after an account switch.
       if (
         runId !== syncRunId ||
         !currentUser ||
@@ -1083,7 +1083,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      // Step 2: Retrieve the user's cloud history.
+      // DOWNLOAD CLOUD HISTORY
 
       const { data: cloudRecords, error: fetchError } =
         await supabaseClient
@@ -1105,7 +1105,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      // Step 3: Merge local and cloud calculations.
+      // MERGE LOCAL AND CLOUD HISTORY
 
       const merged = new Map();
 
@@ -1173,7 +1173,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
     } finally {
-      // An older sync must not reset a newer account's sync state.
       if (runId === syncRunId) {
         isSyncing = false;
 
@@ -1190,24 +1189,21 @@ document.addEventListener("DOMContentLoaded", () => {
     syncHistory
   );
 
-  // ==========================================
-  // CLEAR LOCAL AND CLOUD HISTORY
-  // ==========================================
+  // CLEAR ACCOUNT HISTORY
 
   $("clearHistoryButton").addEventListener(
     "click",
     async () => {
-      if (history.length === 0) return;
+      if (!currentUser || history.length === 0) return;
 
-      // Prevent offline cloud deletion from being undone by a later sync.
-      if (currentUser && !navigator.onLine) {
+      if (!navigator.onLine) {
         $("historyMessage").textContent =
           "You are offline. Connect to the internet before clearing account history.";
 
         return;
       }
 
-      if (currentUser && !supabaseClient) {
+      if (!supabaseClient) {
         $("historyMessage").textContent =
           "Account service is unavailable. Your history has not been deleted.";
 
@@ -1215,52 +1211,47 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const confirmed = window.confirm(
-        currentUser
-          ? "Clear all saved calculations from this device and your FeeCheck cloud account?"
-          : "Clear all saved FeeCheck calculations from this device?"
+        "Clear all saved calculations from this device and your FeeCheck cloud account?"
       );
 
       if (!confirmed) return;
 
-      if (currentUser) {
-        const userId = currentUser.id;
+      const userId = currentUser.id;
 
-        try {
-          const { error } = await supabaseClient
-            .from("calculations")
-            .delete()
-            .eq("user_id", userId);
+      try {
+        const { error } = await supabaseClient
+          .from("calculations")
+          .delete()
+          .eq("user_id", userId);
 
-          if (error) throw error;
+        if (error) throw error;
 
-          // Do not clear another account's history if the account changed.
-          if (
-            !currentUser ||
-            currentUser.id !== userId
-          ) {
-            return;
-          }
-
-        } catch (error) {
-          console.error(
-            "Could not clear cloud history:",
-            error
-          );
-
-          $("historyMessage").textContent =
-            "Could not clear cloud history. Local history has not been deleted.";
-
+        if (
+          !currentUser ||
+          currentUser.id !== userId
+        ) {
           return;
         }
+
+      } catch (error) {
+        console.error(
+          "Could not clear cloud history:",
+          error
+        );
+
+        $("historyMessage").textContent =
+          "Could not clear cloud history. Local history has not been deleted.";
+
+        return;
       }
 
       history = [];
       latestResult = null;
 
-      const storageKey = historyStorageKey();
-
       try {
-        localStorage.removeItem(storageKey);
+        localStorage.removeItem(
+          historyStorageKey()
+        );
 
         $("historyMessage").textContent =
           "Calculation history cleared.";
@@ -1279,18 +1270,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderHistory();
 
-      if (currentUser && navigator.onLine) {
-        setSyncStatus(
-          "Cloud history cleared.",
-          "online"
-        );
-      }
+      setSyncStatus(
+        "Cloud history cleared.",
+        "online"
+      );
     }
   );
 
-  // ==========================================
   // FORM SUBMISSION AND RESET
-  // ==========================================
 
   feeForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1324,9 +1311,7 @@ document.addEventListener("DOMContentLoaded", () => {
     resetCalculator
   );
 
-  // ==========================================
   // SHARE RESULT
-  // ==========================================
 
   $("shareButton").addEventListener(
     "click",
@@ -1386,37 +1371,37 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   );
 
-  // ==========================================
-  // ONLINE / OFFLINE STATUS
-  // ==========================================
+  // ONLINE AND OFFLINE STATUS
 
   window.addEventListener("online", () => {
     if (currentUser) {
       syncHistory();
     } else {
       setSyncStatus(
-        "Online. Sign in to synchronize your history."
+        "Online. Sign in to view your saved history."
       );
     }
   });
 
   window.addEventListener("offline", () => {
     setSyncStatus(
-      "Offline. Local calculations are still available."
+      currentUser
+        ? "Offline. Your account history remains saved on this device."
+        : "Offline. Sign in to access your saved history."
     );
   });
 
-  // ==========================================
   // INITIALIZE APPLICATION
-  // ==========================================
 
-  loadHistoryForCurrentAccount();
+  history = [];
+  latestResult = null;
 
   setAccountMode("signin");
+  renderHistory();
   renderAccount(null);
 
   if (initializeSupabase()) {
-    // Subscribe to authentication changes.
+    // AUTHENTICATION STATE LISTENER
 
     supabaseClient.auth.onAuthStateChange(
       (event, session) => {
@@ -1425,7 +1410,6 @@ document.addEventListener("DOMContentLoaded", () => {
         renderAccount(user);
 
         if (event === "SIGNED_IN" && user) {
-          // Start synchronization after the auth callback completes.
           setTimeout(() => {
             if (
               currentUser &&
@@ -1438,7 +1422,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     );
 
-    // Restore an existing login session.
+    // RESTORE EXISTING SESSION
 
     supabaseClient.auth.getSession()
       .then(({ data, error }) => {
@@ -1459,15 +1443,13 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
         setSyncStatus(
-          "Could not check account session. Local history remains available.",
+          "Could not check account session. Sign in again to access your history.",
           "error"
         );
       });
   }
 
-  // ==========================================
   // OFFLINE SUPPORT
-  // ==========================================
 
   if (
     "serviceWorker" in navigator &&
